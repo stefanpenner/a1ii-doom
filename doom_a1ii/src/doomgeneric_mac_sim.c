@@ -36,8 +36,11 @@ static a1m2_input_state_t s_input;
 
 static int           s_headless        = 0;
 static const char   *s_screenshot_path = NULL;
+static const char   *s_record_raw_path = NULL;
+static FILE         *s_record_fp       = NULL;
 static int           s_target_frames   = 70;
 static int           s_auto_start      = 0;
+static int           s_demo_script     = 0;
 static int           s_start_liveview  = 0;
 static int           s_quit_requested  = 0;
 
@@ -433,6 +436,37 @@ void DG_SetWindowTitle(const char *title)
 
 static void apply_auto_start_script(int tick)
 {
+    if (s_demo_script) {
+        /* Rich showcase demo: Live View -> C3+C4 -> Title -> E1M1 -> Move/Turn/Fire -> Live View */
+        if (tick == 30) {
+            inject_c3_c4_toggle_chord();
+        }
+        if (!a1m2_input_is_active(&s_input)) {
+            return;
+        }
+        if (tick == 55 || tick == 70 || tick == 85 || tick == 100) {
+            a1m2_input_process_event(&s_input, A1M2_EVT_CENTER_ON);
+        } else if (tick == 57 || tick == 72 || tick == 87 || tick == 102) {
+            a1m2_input_process_event(&s_input, A1M2_EVT_CENTER_OFF);
+        }
+        if (tick == 120) a1m2_input_process_event(&s_input, A1M2_EVT_UP_ON);
+        if (tick == 165) a1m2_input_process_event(&s_input, A1M2_EVT_UP_OFF);
+        if (tick == 150) a1m2_input_process_event(&s_input, A1M2_EVT_RIGHT_ON);
+        if (tick == 170) a1m2_input_process_event(&s_input, A1M2_EVT_RIGHT_OFF);
+        if (tick == 175) a1m2_input_process_event(&s_input, A1M2_EVT_AFON_ON);
+        if (tick == 180) a1m2_input_process_event(&s_input, A1M2_EVT_AFON_OFF);
+        if (tick == 192) a1m2_input_process_event(&s_input, A1M2_EVT_AFON_ON);
+        if (tick == 197) a1m2_input_process_event(&s_input, A1M2_EVT_AFON_OFF);
+        if (tick == 205) a1m2_input_process_event(&s_input, A1M2_EVT_LEFT_ON);
+        if (tick == 228) a1m2_input_process_event(&s_input, A1M2_EVT_LEFT_OFF);
+        if (tick == 232) a1m2_input_process_event(&s_input, A1M2_EVT_UP_ON);
+        if (tick == 265) a1m2_input_process_event(&s_input, A1M2_EVT_UP_OFF);
+        if (tick == 275) {
+            inject_c3_c4_toggle_chord();
+        }
+        return;
+    }
+
     if (!s_auto_start || !a1m2_input_is_active(&s_input)) {
         return;
     }
@@ -523,11 +557,17 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "--screenshot") == 0 && (i + 1) < argc) {
             s_screenshot_path = argv[++i];
             s_headless = 1;
+        } else if (strcmp(argv[i], "--record-raw") == 0 && (i + 1) < argc) {
+            s_record_raw_path = argv[++i];
+            s_headless = 1;
         } else if (strcmp(argv[i], "--frames") == 0 && (i + 1) < argc) {
             s_target_frames = atoi(argv[++i]);
             if (s_target_frames < 1) s_target_frames = 1;
         } else if (strcmp(argv[i], "--auto-start") == 0) {
             s_auto_start = 1;
+        } else if (strcmp(argv[i], "--demo-script") == 0) {
+            s_demo_script = 1;
+            s_start_liveview = 1;
         } else if (strcmp(argv[i], "--start-liveview") == 0) {
             s_start_liveview = 1;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -562,6 +602,15 @@ int main(int argc, char **argv)
     }
     doom_argv[doom_argc] = NULL;
 
+    if (s_record_raw_path) {
+        s_record_fp = fopen(s_record_raw_path, "wb");
+        if (!s_record_fp) {
+            fprintf(stderr, "[a1ii-sim] failed to open '%s' for raw recording\n", s_record_raw_path);
+            free(doom_argv);
+            return 1;
+        }
+    }
+
     a1m2_input_init(&s_input, s_start_liveview ? 0 : 1);
 
     doomgeneric_Create(doom_argc, doom_argv);
@@ -586,28 +635,38 @@ int main(int argc, char **argv)
             }
         }
 
+        if (s_record_fp) {
+            fwrite(s_canvas, sizeof(uint32_t), A1M2_LCD_PHYS_WIDTH * A1M2_LCD_PHYS_HEIGHT, s_record_fp);
+        }
+
         if (s_headless && tick >= s_target_frames) {
-            int rc = save_xrgb8888_png(s_screenshot_path,
-                                       s_canvas,
-                                       A1M2_LCD_PHYS_WIDTH,
-                                       A1M2_LCD_PHYS_HEIGHT);
-            if (rc != 0) {
-                fprintf(stderr, "[a1ii-sim] ERROR: failed to write screenshot '%s'\n",
-                        s_screenshot_path);
-                free(doom_argv);
-                return 1;
+            if (s_screenshot_path) {
+                int rc = save_xrgb8888_png(s_screenshot_path,
+                                           s_canvas,
+                                           A1M2_LCD_PHYS_WIDTH,
+                                           A1M2_LCD_PHYS_HEIGHT);
+                if (rc != 0) {
+                    fprintf(stderr, "[a1ii-sim] ERROR: failed to write screenshot '%s'\n",
+                            s_screenshot_path);
+                    if (s_record_fp) fclose(s_record_fp);
+                    free(doom_argv);
+                    return 1;
+                }
+                printf("[a1ii-sim] Saved %ux%u PNG -> %s (ticks=%d, frames=%u, active=%d)\n",
+                       A1M2_LCD_PHYS_WIDTH,
+                       A1M2_LCD_PHYS_HEIGHT,
+                       s_screenshot_path,
+                       tick,
+                       s_frame_count,
+                       a1m2_input_is_active(&s_input));
             }
-            printf("[a1ii-sim] Saved %ux%u PNG -> %s (ticks=%d, frames=%u, active=%d)\n",
-                   A1M2_LCD_PHYS_WIDTH,
-                   A1M2_LCD_PHYS_HEIGHT,
-                   s_screenshot_path,
-                   tick,
-                   s_frame_count,
-                   a1m2_input_is_active(&s_input));
             break;
         }
     }
 
+    if (s_record_fp) {
+        fclose(s_record_fp);
+    }
     shutdown_sdl();
     free(doom_argv);
     return 0;
