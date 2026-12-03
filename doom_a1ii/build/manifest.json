@@ -1,0 +1,43 @@
+{
+  "target": "ILCE-1M2",
+  "firmware": "4.00",
+  "mode": "RAM-only (USB service mode; zero flash writes)",
+  "appFw_sha256": "d04cc70b41382a147ef5c67d7e86ba706d66526aee17619767b07cbb416b77ca",
+  "stub": {
+    "stub_len": 256,
+    "ctrl_ptr_off": 248,
+    "hook_va": "0x1d22164",
+    "cave_start": "0x4d0d8b0",
+    "hook_old_hex": "ff0312d1",
+    "hook_new_hex": "d3adbf14",
+    "stub_sha256": "47f1a27ef4f11356140186428e2b8909f7b1a0dca013efdc45fce1979d57b191"
+  },
+  "artifacts": {
+    "doom_a1m2.so": {
+      "file": "doom_a1m2.so",
+      "size": 683392,
+      "sha256": "ccb74ca4a0f0d3c281960e5dd44ae72de6fabca122a30a928fa2d89c4b4a9f3b",
+      "max_glibc": "GLIBC_2.17",
+      "dt_needed": [
+        "libc.so.6",
+        "libpthread.so.0",
+        "libdl.so.2"
+      ]
+    },
+    "libJit_a1m2_doom_install.so": {
+      "file": "libJit_a1m2_doom_install.so",
+      "size": 8656,
+      "sha256": "9de9b1772fef7a6a5730ce92e7d6894c588f2a37dd98e352f4cc5c596733945e"
+    },
+    "libJit_a1m2_doom_putback.so": {
+      "file": "libJit_a1m2_doom_putback.so",
+      "size": 7104,
+      "sha256": "ee917acbe58375570e346fc6d45dc67565966c34141cd18249883adf478e5db3"
+    },
+    "libJit_a1m2_doom_recon.so": {
+      "file": "libJit_a1m2_doom_recon.so",
+      "size": 16064,
+      "sha256": "237ba82e4d8303726fc16ddc4a3772414ddde6170c61f6d050ca73f85065dd57"
+    }
+  }
+}

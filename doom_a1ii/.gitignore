@@ -1,0 +1,13 @@
+# Intermediate object directories and local host binaries
+build/obj_a1m2/
+build/obj_mac_sim/
+build/doom_a1ii_sim
+*.o
+
+# Large WAD assets and temporary screenshots (fetch WADs into ../a1ii-work/ with tools/fetch_freedoom.py)
+*.wad
+*.WAD
+*.zip
+*.png
+*.bmp
+*.cfg
